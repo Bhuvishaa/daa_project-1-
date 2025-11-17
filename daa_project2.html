@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart College Timetable Scheduler (DAA Project)</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600&family=Open+Sans&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Open Sans', sans-serif;
+      background: linear-gradient(135deg, #eaf4ec, #dfe9f3);
+      margin: 0;
+      padding: 0;
+      color: #333;
+    }
+
+    .container {
+      width: 90%;
+      max-width: 950px;
+      background: #ffffff;
+      margin: 50px auto;
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+      font-family: 'Quicksand', sans-serif;
+      color: #364f6b;
+      letter-spacing: 0.5px;
+      text-align: center;
+      margin-bottom: 25px;
+    }
+
+    .inputs {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    input, button {
+      padding: 10px;
+      margin: 5px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 15px;
+      outline: none;
+    }
+
+    button {
+      cursor: pointer;
+      background-color: #577590;
+      color: white;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+      transition: background-color 0.3s;
+    }
+
+    button:hover {
+      background-color: #495867;
+    }
+
+    .course-list {
+      background-color: #f3f8fd;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 12px;
+      font-size: 15px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+      background: #fefefe;
+    }
+
+    th, td {
+      border: 1px solid #e2e8f0;
+      padding: 8px;
+      text-align: center;
+    }
+
+    th {
+      background: #dee7f0;
+      color: #364f6b;
+    }
+
+    tr:nth-child(even) td {
+      background: #f9fbfd;
+    }
+
+    td.break {
+      background: #ffe6e6 !important;
+      font-weight: bold;
+    }
+
+    .msg {
+      text-align: center;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+
+    .error {
+      color: #d9534f;
+    }
+
+    .hours {
+      margin-top: 20px;
+      background: #f6ffed;
+      border: 1px solid #b7eb8f;
+      padding: 10px;
+      border-radius: 10px;
+      text-align: center;
+      color: #274e13;
+      font-weight: 500;
+      min-height: 50px;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 13px;
+      color: #555;
+      margin-top: 25px;
+      line-height: 1.5;
+    }
+
+    .footer small {
+      color: #888;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>📅 Smart College Timetable Scheduler</h1>
+
+    <div class="inputs">
+      <input type="text" id="course" placeholder="Course Name (e.g. OOP)" />
+      <input type="text" id="teacher" placeholder="Teacher (e.g. T1)" />
+      <input
+        type="text"
+        id="unavailable"
+        placeholder="Unavailable Slot (e.g. Mon or Mon-2)"
+      />
+      <button onclick="addCourse()">Add Course</button><br />
+      <label>Slots per Day:</label>
+      <input type="number" id="slots" min="3" max="8" value="5" />
+      <button onclick="generate()">Generate Timetable</button>
+      <button onclick="shuffleTimetable()">Shuffle</button>
+      <button onclick="resetAll()">Reset</button>
+    </div>
+
+    <div id="courseList" class="course-list"></div>
+    <div id="msg" class="msg"></div>
+    <div id="timetable"></div>
+    <div id="hours" class="hours">🕒 Timetable not generated yet. Add courses and click "Generate Timetable".</div>
+
+    <div class="footer">
+      <small>DAA Mini Project — Smart Timetable Scheduler</small>
+    </div>
+  </div>
+
+  <script>
+    const courses = [];
+    const colors = [
+      "#FFB3BA", "#FFDFBA", "#FFFFBA", "#BAFFC9", "#BAE1FF",
+      "#E2C2FF", "#FFD6E0", "#C9F9FF", "#D5FFDC"
+    ];
+
+    const colorMap = {};
+
+    function showMsg(txt, err = false) {
+      const m = document.getElementById("msg");
+      m.textContent = txt;
+      m.className = "msg" + (err ? " error" : "");
+    }
+
+    function shuffleArray(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function updateList() {
+      const div = document.getElementById("courseList");
+      if (courses.length === 0) {
+        div.innerHTML = "<i>No courses added yet.</i>";
+        return;
+      }
+      div.innerHTML =
+        "<b>Added Courses:</b><br>" +
+        courses.map((x, i) =>
+          `<div>${i + 1}. ${escapeHtml(x.c)} - ${escapeHtml(x.t)} ${x.unavailable ? `(Not ${escapeHtml(x.unavailable)})` : ""}</div>`
+        ).join("");
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function addCourse() {
+      const c = document.getElementById("course").value.trim();
+      const t = document.getElementById("teacher").value.trim();
+      const u = document.getElementById("unavailable").value.trim();
+
+      if (!c || !t) {
+        showMsg("⚠ Please enter both course and teacher.", true);
+        return;
+      }
+
+      if (courses.some(x => x.c.toLowerCase() === c.toLowerCase())) {
+        showMsg("⚠ Course already exists!", true);
+        return;
+      }
+
+      courses.push({ c, t, unavailable: u });
+      
+      colorMap[c] = colors[(courses.length - 1) % colors.length];
+      updateList();
+      document.getElementById("course").value = "";
+      document.getElementById("teacher").value = "";
+      document.getElementById("unavailable").value = "";
+      showMsg("✅ Course added successfully!");
+    }
+
+    function resetAll() {
+      courses.length = 0;
+      for (const k in colorMap) delete colorMap[k];
+      document.getElementById("courseList").innerHTML = "<i>No courses added yet.</i>";
+      document.getElementById("timetable").innerHTML = "";
+      document.getElementById("hours").innerHTML =
+        "🕒 Timetable not generated yet. Add courses and click 'Generate Timetable'.";
+      showMsg("🔄 All data cleared!");
+    }
+
+   
+    function generate() {
+      if (courses.length === 0) {
+        showMsg("⚠ Add some courses first!", true);
+        return;
+      }
+
+      const days = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+      const slots = parseInt(document.getElementById("slots").value, 10);
+      if (isNaN(slots) || slots < 3) {
+        showMsg("⚠ Minimum 3 slots required.", true);
+        return;
+      }
+
+      
+      let html = `<table><tr><th>Day</th>`;
+      for (let s = 1; s <= slots; s++) html += `<th>Slot ${s}</th>`;
+      html += `</tr>`;
+
+      const courseHours = {}; 
+      const teacherDailyMap = {}; 
+
+      for (const day of days) {
+        
+        const availableCourses = shuffleArray([...courses]);
+        const usedDaily = new Set(); 
+        
+        const breakSlot = Math.floor(Math.random() * (Math.max(1, slots - 2))) + 2;
+
+        html += `<tr><td><b>${day}</b></td>`;
+
+        for (let s = 1; s <= slots; s++) {
+          if (s === breakSlot) {
+            html += `<td class='break'>Break</td>`;
+            continue;
+          }
+
+          let chosen = null;
+
+          for (const c of availableCourses) {
+            if (!c || !c.c) continue;
+
+            const unavailableRaw = c.unavailable ? c.unavailable.toLowerCase().trim() : "";
+            const fullSlot = `${day.toLowerCase()}-${s}`;
+            const fullDay = day.toLowerCase();
+
+           
+            if (unavailableRaw === fullDay || unavailableRaw === fullSlot) continue;
+
+        
+            if (usedDaily.has(c.c)) continue;
+
+            const slotKey = `${day}-${s}`;
+           
+            if (teacherDailyMap[slotKey] && teacherDailyMap[slotKey] === c.t) continue;
+
+            chosen = c;
+       
+            teacherDailyMap[slotKey] = c.t;
+            break;
+          }
+
+          if (chosen) {
+            usedDaily.add(chosen.c);
+            const color = colorMap[chosen.c] || "#f0f0f0";
+            html += `<td style="background:${color}"><b>${escapeHtml(chosen.c)}</b><br><small>${escapeHtml(chosen.t)}</small></td>`;
+            courseHours[chosen.c] = (courseHours[chosen.c] || 0) + 1;
+          } else {
+            html += `<td style="background:#fff2f0"><i>Free Slot</i></td>`;
+          }
+        }
+
+        html += `</tr>`;
+      }
+
+      html += `</table>`;
+      document.getElementById("timetable").innerHTML = html;
+
+      const hoursDiv = document.getElementById("hours");
+      if (Object.keys(courseHours).length > 0) {
+        hoursDiv.innerHTML =
+          "<b>Total Hours per Course (per week):</b><br>" +
+          Object.entries(courseHours)
+            .map(([c, h]) => `${escapeHtml(c)}: ${h} hrs`)
+            .join("<br>");
+      } else {
+        hoursDiv.innerHTML = "🕒 Timetable generated, but no course hours found.";
+      }
+
+      showMsg("🎉 Timetable generated successfully!");
+    }
+
+    function shuffleTimetable() {
+      if (courses.length === 0) {
+        showMsg("⚠ Add courses before shuffling!", true);
+        return;
+      }
+ 
+      generate();
+      showMsg("🔀 Timetable reshuffled!");
+    }
+
+    
+    updateList();
+  </script>
+</body>
+</html>
